@@ -5,16 +5,25 @@
  *  Twisted Genetics — microKORG 2 logue SDK oscillator
  *
  *  Per voice: a stack of detuned "PWM-saw" members. Each member is a band-limited
- *  (polyBLEP) saw plus a twin saw whose phase offset is swept by an LFO — the
+ *  saw plus a twin saw whose phase offset is swept by an LFO — the
  *  classic Alpha Juno pulse-saw motion that sits under the hoover sound.
  *  On top: a pitch dive on note-on, chorus-style pitch smear across the stack,
  *  slow analogue drift, a sine sub an octave down, and soft-clip drive.
+ *
+ *  Band-limiting: the saws are naive (2 ph - 1) and every jump gets a band-limited
+ *  step (minBLEP): a minimum-phase step's residual from a static 16-tap x 32-phase
+ *  table made offline (tools/gen_minblep.py -> core/minblep_table.h), added into a
+ *  small per-voice correction buffer. Folded harmonics stay below -100 dBc on a
+ *  high C (the earlier 2-point polyBLEP: about -55 dBc).
  *
  *  Kept dependency-free so it can be host-tested and rendered to WAV off the unit.
  */
 
 #include <cstdint>
 #include <cmath>
+#include <cstring>
+
+#include "minblep_table.h"
 
 namespace hoover {
 
@@ -74,20 +83,19 @@ static inline float clampf(float x, float lo, float hi) { return x < lo ? lo : (
 
 static inline float wrap01(float p) { return p - (float)(int32_t)p; }  // p >= 0
 
-// 2-sample polyBLEP residual for a unit downward step at phase wrap
-static inline float polyblep(float t, float dt) {
-  if (t < dt) {
-    t /= dt;
-    return t + t - t * t - 1.f;
-  }
-  if (t > 1.f - dt) {
-    t = (t - 1.f) / dt;
-    return t * t + t + t + 1.f;
-  }
-  return 0.f;
+// Add a jump of d, made a band-limited step, into a correction buffer: b[0] is the
+// first output sample after the jump, which happened `before` (0..1) samples earlier.
+// The jump's time is interpolated between the table's phases.
+constexpr int kBlepTaps = kMinBlepTaps;
+static inline void blepAdd(float *b, float d, float before) {
+  float f = before * (float)kMinBlepPhases;
+  f = f < 0.f ? 0.f : f;
+  int q = (int)f;
+  if (q > kMinBlepPhases - 1) q = kMinBlepPhases - 1;
+  const float x = f - (float)q;
+  const float *r0 = kMinBlep[q], *r1 = kMinBlep[q + 1];
+  for (int k = 0; k < kBlepTaps; ++k) b[k] += d * (r0[k] + x * (r1[k] - r0[k]));
 }
-
-static inline float blepSaw(float ph, float dt) { return 2.f * ph - 1.f - polyblep(ph, dt); }
 
 // sin(2*pi*t) for t in [0,1), ~0.1% error
 static inline float sinUnit(float t) {
@@ -131,6 +139,7 @@ class Engine {
         seed = seed * 1664525u + 1013904223u;
         phase_[v][k] = (seed >> 8) * (1.f / 16777216.f);
         twinPh_[v][k] = 0.f;
+        lastTwin_[v][k] = phase_[v][k];
         dt_[v][k] = 0.f;
         drift_[v][k] = 0.f;
       }
@@ -144,6 +153,7 @@ class Engine {
       driveWet_[v] = 0.f;
       fresh_[v] = true;
     }
+    memset(blep_, 0, sizeof blep_);
     rng_ = 0x9E3779B9u;
     for (int d = 0; d < kNumModDest; d++)
       for (int v = 0; v < kMaxVoices; v++) mod[d][v] = 0.f;
@@ -155,7 +165,10 @@ class Engine {
   void trigger(int v, bool fresh = false) {
     if (v < 0 || v >= kMaxVoices) return;
     dive_[v] = 1.f;
-    if (fresh) fresh_[v] = true;
+    if (fresh) {
+      fresh_[v] = true;
+      for (int i = 0; i < kBlepTaps; i++) blep_[v][i] = 0.f;  // no step tails from an old note
+    }
   }
 
   // Render one voice. note = MIDI note number (fractional ok). out gets 'frames' mono samples.
@@ -171,6 +184,9 @@ class Engine {
  private:
   float phase_[kMaxVoices][kMaxMembers];
   float twinPh_[kMaxVoices][kMaxMembers];  // current twin phase offset
+  float lastTwin_[kMaxVoices][kMaxMembers];  // the twin saw's phase at the last sample
+  // band-limited step corrections per voice: this block, then the tail into the next
+  float blep_[kMaxVoices][kMaxBlock + kBlepTaps];
   float dt_[kMaxVoices][kMaxMembers];
   float drift_[kMaxVoices][kMaxMembers];
   float subPh_[kMaxVoices];
@@ -272,6 +288,12 @@ class Engine {
     // ---- per-member render, accumulated into out ----
     for (int i = 0; i < frames; i++) out[i] = 0.f;
 
+    // Each saw is naive; at a wrap (between samples i and i + 1) its jump of -2
+    // goes into blep as a band-limited step starting at sample i + 1. The twin's
+    // phase also moves with its offset, so its wraps are found by comparing it
+    // with its previous sample's (a jump back by more than half: a wrap; forward
+    // by more than half: the offset swept it backwards over the edge, +2).
+    float *blep = blep_[v];
     for (int k = 0; k < md.count; k++) {
       const bool twin = md.m[k].twin;
       float ph = phase_[v][k];
@@ -279,25 +301,44 @@ class Engine {
       const float dtInc = (dtEnd[k] - dt) * invN;
       float tw = twinPh_[v][k];
       const float twInc = (twinEnd[k] - tw) * invN;
+      // the minBLEP steps lag the ramp by kMinBlepDelay samples: take that much ramp
+      // off so the saws keep their DC (1 + 2 dt x delay, i.e. 1 for a plain saw)
+      float dc = 1.f + 2.f * kMinBlepDelay * dt;
+      const float dcInc = 2.f * kMinBlepDelay * dtInc;
 
       if (twin) {
+        float last2 = lastTwin_[v][k];
         for (int i = 0; i < frames; i++) {
-          const float s1 = blepSaw(ph, dt);
           const float ph2 = wrap01(ph + tw);
-          const float s2 = blepSaw(ph2, dt);
-          out[i] += 0.5f * (s1 + s2);
+          const float d2 = ph2 - last2;
+          if (d2 < -0.5f) blepAdd(blep + i, -1.f, ph2 / (d2 + 1.f));
+          else if (d2 > 0.5f) blepAdd(blep + i, 1.f, (1.f - ph2) / (1.f - d2));
+          last2 = ph2;
+          out[i] += ph + ph2 - dc;  // 0.5 (saw + twin saw)
           ph += dt;
-          if (ph >= 1.f) ph -= 1.f;
+          if (ph >= 1.f) {
+            ph -= 1.f;
+            blepAdd(blep + i + 1, -1.f, ph / dt);
+          }
           dt += dtInc;
+          dc += dcInc;
           tw += twInc;
         }
+        lastTwin_[v][k] = last2;
       } else {
+        float last = ph;
         for (int i = 0; i < frames; i++) {
-          out[i] += blepSaw(ph, dt);
+          out[i] += 2.f * ph - dc;
+          last = ph;
           ph += dt;
-          if (ph >= 1.f) ph -= 1.f;
+          if (ph >= 1.f) {
+            ph -= 1.f;
+            blepAdd(blep + i + 1, -2.f, ph / dt);
+          }
           dt += dtInc;
+          dc += dcInc;
         }
+        lastTwin_[v][k] = last;  // (the twin, once on, starts at the saw's phase)
       }
       phase_[v][k] = ph;
       dt_[v][k] = dtEnd[k];
@@ -314,7 +355,7 @@ class Engine {
     const bool clean = wet <= 0.f && wetEnd <= 0.f;
     constexpr float kHead = 1.f / 3.f;  // stack + sub peaks ~3 -> ~1 into the clipper
     for (int i = 0; i < frames; i++) {
-      const float x = out[i] * stackGain + subGain * sinUnit(sph);
+      const float x = (out[i] + blep[i]) * stackGain + subGain * sinUnit(sph);
       sph += sdt;
       if (sph >= 1.f) sph -= 1.f;
       sdt += sdtInc;
@@ -327,6 +368,9 @@ class Engine {
       out[i] = y * outTrim;
     }
     driveG_[v] = gEnd; driveMk_[v] = mkEnd; driveWet_[v] = wetEnd;
+    // the steps' tails carry into the next block
+    memmove(blep, blep + frames, sizeof(float) * kBlepTaps);
+    memset(blep + kBlepTaps, 0, sizeof(float) * frames);
     subPh_[v] = sph;
     subDt_[v] = subDtEnd;
   }

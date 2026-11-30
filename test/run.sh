@@ -6,3 +6,5 @@ cd "$ROOT"
 mkdir -p test/out
 c++ -O2 -std=c++17 -Wall -Wextra -I core test/render.cc -o test/render
 ./test/render test/out
+c++ -O2 -std=c++17 -Wall -Wextra -I core test/alias.cc -o test/alias
+./test/alias

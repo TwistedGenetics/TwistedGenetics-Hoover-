@@ -63,7 +63,11 @@ Hoover then appears at the end of the oscillator list.
 
 ## CPU and memory
 
-The DSP is scalar C++, with roughly 2–8 polyBLEP saws per voice depending on mode (MENTASM and RAVE are heaviest). Voices the synth has released are skipped. The unit is well under the 48 KB osc load limit; CI fails the build if it ever isn't.
+The DSP is scalar C++, with roughly 2–8 band-limited saws per voice depending on mode (MENTASM and RAVE are heaviest). Voices the synth has released are skipped. The unit is well under the 48 KB osc load limit; CI fails the build if it ever isn't.
+
+## Sound quality
+
+The saws are band-limited with minBLEP steps: every jump of a saw (and of its PWM twin) gets a precomputed minimum-phase band-limited step from a 16-tap x 32-phase table, made offline by `tools/gen_minblep.py` into `core/minblep_table.h` (no table is built on the synth). On a held high C (C6, 1046.5 Hz) with the motion off, the worst folded harmonic is below -110 dBc in every mode (it was -51 to -64 dBc with the earlier 2-point polyBLEP). `test/alias.cc` measures it on every test run.
 
 ## Building
 
@@ -76,12 +80,13 @@ Locally (Linux):
 ./test/run.sh     # desktop DSP tests, no toolchain needed; preview WAVs land in test/out/
 ```
 
-Or with Korg's Docker setup: copy `core/hoover_dsp.h` next to the files in `microkorg2/` and build it as a microkorg2 project.
+Or with Korg's Docker setup: copy `core/hoover_dsp.h` and `core/minblep_table.h` next to the files in `microkorg2/` and build it as a microkorg2 project.
 
 ## Layout
 
 ```
 core/hoover_dsp.h       DSP engine (plain C++, no SDK dependencies)
+core/minblep_table.h    band-limited step table (generated: tools/gen_minblep.py)
 microkorg2/             unit glue, header, Makefile, config.mk
 tools/mk2-meter/        HVmeter: same unit with a CPU meter in the MODE display
 test/                   desktop tests + preview renders
