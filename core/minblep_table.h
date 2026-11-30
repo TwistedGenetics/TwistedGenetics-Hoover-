@@ -5,8 +5,10 @@
 #pragma once
 namespace hoover {
 enum { kMinBlepTaps = 16, kMinBlepPhases = 32 };
-// The step's centre of mass, in output samples. A naive ramp with minBLEP jumps is the
-// band-limited waveform plus (slope x this): subtract it to keep the DC where it was.
+// The step's centre of mass in output samples, which is also minus the residual area
+// averaged over phases (sum over k of row q, averaged over q). A naive ramp with minBLEP
+// jumps is the band-limited waveform plus slope x this: lower the ramp by it (a saw:
+// 2 t - 1 - 2 dt x delay) so its DC stays at 0. Two opposite saws (a pulse) cancel it.
 static const float kMinBlepDelay = 2.47429337f;
 static const float kMinBlep[33][16] __attribute__((aligned(16))) = {
   {-1.00000000e+00f, -9.92004847e-01f, -8.41832428e-01f, -2.99954445e-01f, 1.81401983e-01f, 2.24009557e-02f, -8.38505059e-02f, 5.05301716e-02f, -5.03994132e-03f, -1.38213535e-02f, 1.13217077e-02f, -4.22145691e-03f, 7.31147564e-04f, 1.61713538e-04f, -1.55256514e-04f, 4.45890263e-05f},
