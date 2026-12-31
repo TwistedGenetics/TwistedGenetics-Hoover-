@@ -88,6 +88,7 @@ static sxl::ModSpec modOf(int preset) {
 
 // The filter envelope's own parameters, after everything else.
 constexpr int kFilter = kNumParams + sxl::kNumModParams + sxl::kNumMotionParams;
+constexpr int kShapes = kFilter + 6;  // and the saved shapes'
 // The table's EDec column is the filter decay; that slot's knob is Env Vel.
 static std::vector<float> soundOf(int p) {
   std::vector<float> v(kPresets[p].v, kPresets[p].v + kNumSound);
@@ -106,7 +107,7 @@ class HooverSynth : public sxl::SxlSynth {
     i.name = "Hoover";
     i.vendor = "Twisted Genetics";
     i.uniqueId = MPC_FOURCC('T', 'G', 'h', 'v');
-    i.version = 400;
+    i.version = 500;
     i.isInstrument = true;
     i.numInputs = 0;
     i.numOutputs = 2;
@@ -150,7 +151,8 @@ class HooverSynth : public sxl::SxlSynth {
     addModParams();
     addMotionParams();
     addFilterParams(filterOf(0));
-    if (numParams() != kFilter + kNumFilterParams) mpc::log("Hoover: parameter count mismatch");
+    addShapeParams();
+    if (numParams() != kShapes + kNumShapeParams) mpc::log("Hoover: parameter count mismatch");
     for (int k = 0; k < kNumPresets; ++k) {
       std::vector<float> v = soundOf(k);
       v.insert(v.end(), {(float)k, 0.f, 0.f});
@@ -160,11 +162,13 @@ class HooverSynth : public sxl::SxlSynth {
       v.insert(v.end(), r.begin(), r.end());
       const std::vector<float> f = filterOf(k);
       v.insert(v.end(), f.begin(), f.end());
+      v.insert(v.end(), {1.f, 0.f, 0.f});  // SHAPES
       addProgram(kPresets[k].name, v);
     }
   }
 
   bool formatValue(int i, float v, std::string &out) override {
+    if (i >= kShapes) return formatShape(i - kShapes, v, out);
     if (i >= kFilter) return formatFilter(i - kFilter, v, out);
     if (i >= moBase()) return formatMotion(i - moBase(), v, out);
     if (i >= kNumParams) return formatMod(i - kNumParams, v, out);
@@ -184,6 +188,7 @@ class HooverSynth : public sxl::SxlSynth {
  protected:
   int presetParam() const override { return kPreset; }
   int modBase() const override { return kNumParams; }
+  int shapeBase() const override { return kShapes; }
   std::vector<std::string> engineDests() const override { return {"DETUNE", "DIVE", "PWM", "CHORUS", "SUB", "DRIVE"}; }
   void loadPreset(int p) override {
     const std::vector<float> v = soundOf(p), f = filterOf(p);

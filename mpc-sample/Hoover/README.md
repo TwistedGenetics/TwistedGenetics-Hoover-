@@ -11,16 +11,16 @@ Install steps: [INSTALL.txt](INSTALL.txt) (also in the zip). The package has the
 | Page | K1 | K2 | K3 |
 |---|---|---|---|
 | 1 MAIN | Character | Detune | Cutoff |
-| 4 SWOOP | Dive | Dive Time | Glide |
-| 5 MOVEMENT | PWM | PWM Rate | Chorus |
-| 6 BODY | Sub | Drive | Drift |
-| 7 FILTER | Reso | Env Amt | Env Vel |
-| 8 FILTER ENV | F Attack | F Decay | F Sustain |
-| 9 FILTER MORE | F Release | Key Track | F Trig |
-| 10 AMP | Attack | Decay | Sustain |
-| 11 AMP 2 | Release | Velocity | Volume |
-| 12 PLAY | Play | Bend | Filter |
-| 13 PRESET | Preset | Octave | Fine |
+| 5 SWOOP | Dive | Dive Time | Glide |
+| 6 MOVEMENT | PWM | PWM Rate | Chorus |
+| 7 BODY | Sub | Drive | Drift |
+| 8 FILTER | Reso | Env Amt | Env Vel |
+| 9 FILTER ENV | F Attack | F Decay | F Sustain |
+| 10 FILTER MORE | F Release | Key Track | F Trig |
+| 11 AMP | Attack | Decay | Sustain |
+| 12 AMP 2 | Release | Velocity | Volume |
+| 13 PLAY | Play | Bend | Filter |
+| 14 PRESET | Preset | Octave | Fine |
 
 - **Character**: HOOVER, MENTASM, REESE, RAVE.
 - **Dive** and **Dive Time** are the hoover swoop: the pitch starts up to 24 semitones off and slides to the note.
@@ -42,13 +42,20 @@ F Attack, F Decay, F Sustain and F Release shape it; **Env Amt** is how far it m
 |---|---|---|---|
 | 2 MOTION | Rec | Length | Playback |
 | 3 MOTION 2 | Speed | Depth | Clear |
+| 4 SHAPES | Slot | Store | Undo |
 
 1. Choose a Length and turn **Rec** to ARM.
 2. Go to any page and move a knob: recording starts with the first move. Move others too, up to 6 in all.
 3. It stops by itself after Length, then plays. Rec shows how many knobs it holds.
 
+**Trying things until one works:** turn Rec to **LISTEN**. Move a knob: that pass is recorded and loops. Move it again and the new pass replaces the last one, for as long as you like. A pass that runs on past its end is fine, it stops listening until your hand does. **Undo** brings back the take before.
+
+**Saving it:** on SHAPES pick a Slot and turn Store to SAVE. The slot then shows the knob it holds. LOAD brings the moves back on the same knobs, just as they were. Or use it on anything: on DRAW SHAPE, Template USER 1 to 8 plays the slot's shape as the DRAWN source at full height, ready for the MATRIX. (With several knobs in a slot, it is the last one recorded.)
+
+Slots are files in the plugin's `data` folder on the card, so every project has them. Keep that folder when you update. A project keeps its own copy of what it uses.
+
 - **Playback**: LOOP follows the song (or the tempo when it is stopped). NOTE restarts with each note; ONCE plays once per note and holds. For those two, recording starts with the next note instead.
-- Arm again to add a knob, or to replace a knob's moves. **Clear** removes the last one or all.
+- Arm again to add a knob, or to replace a knob's moves (LISTEN does the same without arming). **Clear** removes the last one or all.
 - Turning a recorded knob later shifts its whole move up or down. **Depth** makes the move smaller or bigger. The knob on the screen doesn't turn by itself.
 - Records anything with a smooth range, LFO rates and matrix amounts included. Not the choices (Character, Mode, Filter...).
 - Saved in the project. Changing preset keeps it.
@@ -58,12 +65,12 @@ F Attack, F Decay, F Sustain and F Release shape it; **Env Amt** is how far it m
 
 | Page | K1 | K2 | K3 |
 |---|---|---|---|
-| 14 LFO 1, 15 LFO 2 | Shape | Rate | Run |
-| 16 LFO EXTRA | L1 Phase | L2 Phase | Fade In |
-| 17 DRAW | Step | Level | Pen |
-| 18 DRAW SHAPE | Template | Steps | Smooth |
-| 19 DRAW SPEED | D Rate | D Run | D Phase |
-| 20-25 MATRIX 1-6 | Source | Dest | Amount |
+| 15 LFO 1, 16 LFO 2 | Shape | Rate | Run |
+| 17 LFO EXTRA | L1 Phase | L2 Phase | Fade In |
+| 18 DRAW | Step | Level | Pen |
+| 19 DRAW SHAPE | Template | Steps | Smooth |
+| 20 DRAW SPEED | D Rate | D Run | D Phase |
+| 21-26 MATRIX 1-6 | Source | Dest | Amount |
 
 Nothing moves until a MATRIX page has a source, a destination and an amount. Presets 17-24 are set up already.
 
@@ -93,16 +100,17 @@ Save your project first.
 - [ ] **Loads** in SXL's instrument selector.
 - [ ] **Screen**: three big controls a page. Do K1, K2 and K3 move the three shown? Then CHOP + B1 for the plain pages: same three per page?
 - [ ] **Tuning** against a sample you know is in tune.
-- [ ] **Presets**: step through all 24 (page 13, K1). Similar loudness, no clicks between them.
+- [ ] **Presets**: step through all 24 (page 14, K1). Similar loudness, no clicks between them.
 - [ ] **Swoop**: Classic Hvr: each note swoops up and lands in tune.
 - [ ] **Reese sub**: Dark Reese, turn Drive and Cutoff end to end: the sub stays put.
 - [ ] **Poly**: Rave Stab, 4-note chord: no dropouts.
 - [ ] **No stuck notes**: play fast overlapping pads, then let go of everything.
 - [ ] **Filter envelope**: Env Amt up, F Attack up: does each note open slowly?
 - [ ] **LFO**: preset Wobble 1/8, then Slow Sweep with the song playing: in time?
-- [ ] **Drawing**: preset Drawn Growl, page 17: is the drawing shown? Pen DRAW, turn Step: does it paint?
+- [ ] **Drawing**: preset Drawn Growl, page 18: is the drawing shown? Pen DRAW, turn Step: does it paint?
+- [ ] **LISTEN**: record a few takes of Cutoff in a row, SAVE to slot 1, restart SXL: is slot 1 still there?
 - [ ] **Recording**: Length 2 BARS, Rec ARM, song playing, move Cutoff on page 1: does it loop in time? Then save and reload.
-- [ ] **25 pages**: can you reach MATRIX 6?
+- [ ] **26 pages**: can you reach MATRIX 6?
 - [ ] **CPU**: a full pattern with the busiest preset: no crackles.
 - [ ] **Save and reload** the project: an edited sound comes back as you left it.
 
