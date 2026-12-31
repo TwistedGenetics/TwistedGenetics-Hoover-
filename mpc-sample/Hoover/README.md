@@ -21,6 +21,7 @@ Install steps: [INSTALL.txt](INSTALL.txt) (also in the zip). The package has the
 | 12 AMP 2 | Release | Velocity | Volume |
 | 13 PLAY | Play | Bend | Filter |
 | 14 PRESET | Preset | Octave | Fine |
+| 15 MY PRESETS | My Preset | Load/Save | Name |
 
 - **Character**: HOOVER, MENTASM, REESE, RAVE.
 - **Dive** and **Dive Time** are the hoover swoop: the pitch starts up to 24 semitones off and slides to the note.
@@ -35,6 +36,12 @@ Install steps: [INSTALL.txt](INSTALL.txt) (also in the zip). The package has the
 ## Filter envelope
 
 F Attack, F Decay, F Sustain and F Release shape it; **Env Amt** is how far it moves the filter, up or down. **Env Vel** is how much playing harder opens it. **Key Track** makes the filter follow the note. **F Trig**: AS PLAY restarts it with each new note, EVERY also on overlapping LEGATO notes. FILT ENV in the MATRIX sends the same envelope anywhere else.
+
+## Your own presets
+
+On page 15 pick a slot, U1 to U16, choose a **Name** and turn **Load/Save** right, to SAVE. The whole sound is kept: every knob, the LFOs, the drawing, the matrix and any recorded moves. AUTO names it after the preset you started from.
+
+Load them on the Preset knob, where they follow the factory ones, or on this page by turning Load/Save left. That also puts back a preset you have changed. An empty slot changes nothing. Each is a file in the plugin's `data` folder on the card, so every project has them.
 
 ## Recording knob moves
 
@@ -65,12 +72,12 @@ Slots are files in the plugin's `data` folder on the card, so every project has 
 
 | Page | K1 | K2 | K3 |
 |---|---|---|---|
-| 15 LFO 1, 16 LFO 2 | Shape | Rate | Run |
-| 17 LFO EXTRA | L1 Phase | L2 Phase | Fade In |
-| 18 DRAW | Step | Level | Pen |
-| 19 DRAW SHAPE | Template | Steps | Smooth |
-| 20 DRAW SPEED | D Rate | D Run | D Phase |
-| 21-26 MATRIX 1-6 | Source | Dest | Amount |
+| 16 LFO 1, 17 LFO 2 | Shape | Rate | Run |
+| 18 LFO EXTRA | L1 Phase | L2 Phase | Fade In |
+| 19 DRAW | Step | Level | Pen |
+| 20 DRAW SHAPE | Template | Steps | Smooth |
+| 21 DRAW SPEED | D Rate | D Run | D Phase |
+| 22-27 MATRIX 1-6 | Source | Dest | Amount |
 
 Nothing moves until a MATRIX page has a source, a destination and an amount. Presets 17-24 are set up already.
 
@@ -107,10 +114,11 @@ Save your project first.
 - [ ] **No stuck notes**: play fast overlapping pads, then let go of everything.
 - [ ] **Filter envelope**: Env Amt up, F Attack up: does each note open slowly?
 - [ ] **LFO**: preset Wobble 1/8, then Slow Sweep with the song playing: in time?
-- [ ] **Drawing**: preset Drawn Growl, page 18: is the drawing shown? Pen DRAW, turn Step: does it paint?
+- [ ] **Drawing**: preset Drawn Growl, page 19: is the drawing shown? Pen DRAW, turn Step: does it paint?
+- [ ] **Own presets**: save one, restart SXL: is it still there, and does it sound the same?
 - [ ] **LISTEN**: record a few takes of Cutoff in a row, SAVE to slot 1, restart SXL: is slot 1 still there?
 - [ ] **Recording**: Length 2 BARS, Rec ARM, song playing, move Cutoff on page 1: does it loop in time? Then save and reload.
-- [ ] **26 pages**: can you reach MATRIX 6?
+- [ ] **27 pages**: can you reach MATRIX 6?
 - [ ] **CPU**: a full pattern with the busiest preset: no crackles.
 - [ ] **Save and reload** the project: an edited sound comes back as you left it.
 

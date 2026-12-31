@@ -12,9 +12,9 @@ INSTALL
 3. Eject the card safely, start SXL, and choose Hoover in the instrument selector of a track.
 Hold CHOP and press B1 to switch between the drawn screen and the plain list of controls.
 
-UPDATE: replace the folder, but keep your old "data" folder: your saved shapes are in it.   REMOVE: delete the folder.
+UPDATE: replace the folder, but keep your old "data" folder: your saved presets and shapes are in it.   REMOVE: delete the folder.
 
-Presets are on page 14 (PRESET, K1). 17 to 24 have LFOs. LFO, DRAW and MATRIX pages follow.
+Presets are on page 14 (PRESET, K1). 17 to 24 have LFOs. Save your own on page 15.
 To record a knob: page 2, Rec to ARM, then move it. It stops by itself and loops.
 Rec on LISTEN keeps taking new versions; save the good one on page 4 (SHAPES).
 

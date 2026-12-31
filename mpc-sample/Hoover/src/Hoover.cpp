@@ -107,7 +107,7 @@ class HooverSynth : public sxl::SxlSynth {
     i.name = "Hoover";
     i.vendor = "Twisted Genetics";
     i.uniqueId = MPC_FOURCC('T', 'G', 'h', 'v');
-    i.version = 510;
+    i.version = 600;
     i.isInstrument = true;
     i.numInputs = 0;
     i.numOutputs = 2;
@@ -145,6 +145,7 @@ class HooverSynth : public sxl::SxlSynth {
     addParam(choiceParam("filttype", "Filter", {"LP 24", "LP 12", "BAND", "HIGH"}, (int)d[kFiltType]));
     std::vector<std::string> names;
     for (const Preset &p : kPresets) names.push_back(p.name);
+    addMyNames(names);
     addParam(choiceParam("preset", "Preset", names, 0));
     addParam(intParam("octave", "Octave", -3, 3, 0));
     addParam(floatParam("fine", "Fine", -100, 100, 0, "", 0));
@@ -152,7 +153,8 @@ class HooverSynth : public sxl::SxlSynth {
     addMotionParams();
     addFilterParams(filterOf(0));
     addShapeParams();
-    if (numParams() != kShapes + kNumShapeParams) mpc::log("Hoover: parameter count mismatch");
+    addMyParams();
+    if (numParams() != kShapes + kNumShapeParams + kNumMyParams) mpc::log("Hoover: parameter count mismatch");
     for (int k = 0; k < kNumPresets; ++k) {
       std::vector<float> v = soundOf(k);
       v.insert(v.end(), {(float)k, 0.f, 0.f});
@@ -162,12 +164,14 @@ class HooverSynth : public sxl::SxlSynth {
       v.insert(v.end(), r.begin(), r.end());
       const std::vector<float> f = filterOf(k);
       v.insert(v.end(), f.begin(), f.end());
-      v.insert(v.end(), {1.f, 1.f, 0.f});  // SHAPES
+      v.insert(v.end(), {1.f, 1.f, 0.f, 1.f, 1.f, 0.f});  // SHAPES, MY PRESETS
       addProgram(kPresets[k].name, v);
     }
   }
 
   bool formatValue(int i, float v, std::string &out) override {
+    if (i == kPreset) return formatPreset(v, out);
+    if (i >= kShapes + kNumShapeParams) return formatMy(i - kShapes - kNumShapeParams, v, out);
     if (i >= kShapes) return formatShape(i - kShapes, v, out);
     if (i >= kFilter) return formatFilter(i - kFilter, v, out);
     if (i >= moBase()) return formatMotion(i - moBase(), v, out);
@@ -187,6 +191,7 @@ class HooverSynth : public sxl::SxlSynth {
 
  protected:
   int presetParam() const override { return kPreset; }
+  int factoryPresets() const override { return kNumPresets; }
   int modBase() const override { return kNumParams; }
   int shapeBase() const override { return kShapes; }
   std::vector<std::string> engineDests() const override { return {"DETUNE", "DIVE", "PWM", "CHORUS", "SUB", "DRIVE"}; }
