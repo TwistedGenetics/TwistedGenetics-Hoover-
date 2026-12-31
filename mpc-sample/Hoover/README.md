@@ -14,11 +14,13 @@ Install steps: [INSTALL.txt](INSTALL.txt) (also in the zip). The package has the
 | 4 SWOOP | Dive | Dive Time | Glide |
 | 5 MOVEMENT | PWM | PWM Rate | Chorus |
 | 6 BODY | Sub | Drive | Drift |
-| 7 FILTER | Reso | Env Amt | Env Decay |
-| 8 AMP | Attack | Decay | Sustain |
-| 9 AMP 2 | Release | Velocity | Volume |
-| 10 PLAY | Play | Bend | Filter |
-| 11 PRESET | Preset | Octave | Fine |
+| 7 FILTER | Reso | Env Amt | Env Vel |
+| 8 FILTER ENV | F Attack | F Decay | F Sustain |
+| 9 FILTER MORE | F Release | Key Track | F Trig |
+| 10 AMP | Attack | Decay | Sustain |
+| 11 AMP 2 | Release | Velocity | Volume |
+| 12 PLAY | Play | Bend | Filter |
+| 13 PRESET | Preset | Octave | Fine |
 
 - **Character**: HOOVER, MENTASM, REESE, RAVE.
 - **Dive** and **Dive Time** are the hoover swoop: the pitch starts up to 24 semitones off and slides to the note.
@@ -29,6 +31,10 @@ Install steps: [INSTALL.txt](INSTALL.txt) (also in the zip). The package has the
 - The output is mono (left and right identical) and can't go over full scale.
 
 **Engine**: the microKORG 2 engine with the clean band-limited saws from the `bandlimited-osc` branch (`engine/hoover_dsp.h`), fed the same 64-sample blocks as the synth so its drift moves at the same speed. Changes: the sample rate, and the sub can be taken out on its own. The microKORG 2 unit doesn't use this copy and is unchanged. Envelopes, filter, glide and presets are in `shared/sxl_synth.h`, the same file for Rollers and Hoover.
+
+## Filter envelope
+
+F Attack, F Decay, F Sustain and F Release shape it; **Env Amt** is how far it moves the filter, up or down. **Env Vel** is how much playing harder opens it. **Key Track** makes the filter follow the note. **F Trig**: AS PLAY restarts it with each new note, EVERY also on overlapping LEGATO notes. FILT ENV in the MATRIX sends the same envelope anywhere else.
 
 ## Recording knob moves
 
@@ -52,12 +58,12 @@ Install steps: [INSTALL.txt](INSTALL.txt) (also in the zip). The package has the
 
 | Page | K1 | K2 | K3 |
 |---|---|---|---|
-| 12 LFO 1, 13 LFO 2 | Shape | Rate | Run |
-| 14 LFO EXTRA | L1 Phase | L2 Phase | Fade In |
-| 15 DRAW | Step | Level | Pen |
-| 16 DRAW SHAPE | Template | Steps | Smooth |
-| 17 DRAW SPEED | D Rate | D Run | D Phase |
-| 18-23 MATRIX 1-6 | Source | Dest | Amount |
+| 14 LFO 1, 15 LFO 2 | Shape | Rate | Run |
+| 16 LFO EXTRA | L1 Phase | L2 Phase | Fade In |
+| 17 DRAW | Step | Level | Pen |
+| 18 DRAW SHAPE | Template | Steps | Smooth |
+| 19 DRAW SPEED | D Rate | D Run | D Phase |
+| 20-25 MATRIX 1-6 | Source | Dest | Amount |
 
 Nothing moves until a MATRIX page has a source, a destination and an amount. Presets 17-24 are set up already.
 
@@ -87,15 +93,16 @@ Save your project first.
 - [ ] **Loads** in SXL's instrument selector.
 - [ ] **Screen**: three big controls a page. Do K1, K2 and K3 move the three shown? Then CHOP + B1 for the plain pages: same three per page?
 - [ ] **Tuning** against a sample you know is in tune.
-- [ ] **Presets**: step through all 24 (page 11, K1). Similar loudness, no clicks between them.
+- [ ] **Presets**: step through all 24 (page 13, K1). Similar loudness, no clicks between them.
 - [ ] **Swoop**: Classic Hvr: each note swoops up and lands in tune.
 - [ ] **Reese sub**: Dark Reese, turn Drive and Cutoff end to end: the sub stays put.
 - [ ] **Poly**: Rave Stab, 4-note chord: no dropouts.
 - [ ] **No stuck notes**: play fast overlapping pads, then let go of everything.
+- [ ] **Filter envelope**: Env Amt up, F Attack up: does each note open slowly?
 - [ ] **LFO**: preset Wobble 1/8, then Slow Sweep with the song playing: in time?
-- [ ] **Drawing**: preset Drawn Growl, page 15: is the drawing shown? Pen DRAW, turn Step: does it paint?
+- [ ] **Drawing**: preset Drawn Growl, page 17: is the drawing shown? Pen DRAW, turn Step: does it paint?
 - [ ] **Recording**: Length 2 BARS, Rec ARM, song playing, move Cutoff on page 1: does it loop in time? Then save and reload.
-- [ ] **23 pages**: can you reach MATRIX 6?
+- [ ] **25 pages**: can you reach MATRIX 6?
 - [ ] **CPU**: a full pattern with the busiest preset: no crackles.
 - [ ] **Save and reload** the project: an edited sound comes back as you left it.
 

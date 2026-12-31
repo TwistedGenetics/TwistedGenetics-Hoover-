@@ -22,7 +22,7 @@ enum Params {
   kDive, kDiveTime, kGlide,       // SWOOP
   kPwm, kPwmRate, kChorus,        // MOVEMENT
   kSub, kDrive, kDrift,           // BODY
-  kReso, kEnvAmt, kEnvDecay,      // FILTER
+  kReso, kEnvAmt, kEnvVel,        // FILTER
   kAttack, kDecay, kSustain,      // AMP
   kRelease, kVelocity, kVolume,   // AMP 2
   kPlay, kBend, kFiltType,        // PLAY
@@ -86,6 +86,19 @@ static sxl::ModSpec modOf(int preset) {
 }
 
 
+// The filter envelope's own parameters, after everything else.
+constexpr int kFilter = kNumParams + sxl::kNumModParams + sxl::kNumMotionParams;
+// The table's EDec column is the filter decay; that slot's knob is Env Vel.
+static std::vector<float> soundOf(int p) {
+  std::vector<float> v(kPresets[p].v, kPresets[p].v + kNumSound);
+  v[kEnvVel] = std::round(0.7f * v[kVelocity]);
+  return v;
+}
+static std::vector<float> filterOf(int p) {
+  const float decay = kPresets[p].v[kEnvVel];
+  return {0.f, decay, 0.f, decay, 0.f, 0.f};
+}
+
 class HooverSynth : public sxl::SxlSynth {
  public:
   static PluginInfo makeInfo() {
@@ -93,7 +106,7 @@ class HooverSynth : public sxl::SxlSynth {
     i.name = "Hoover";
     i.vendor = "Twisted Genetics";
     i.uniqueId = MPC_FOURCC('T', 'G', 'h', 'v');
-    i.version = 300;
+    i.version = 400;
     i.isInstrument = true;
     i.numInputs = 0;
     i.numOutputs = 2;
@@ -119,7 +132,7 @@ class HooverSynth : public sxl::SxlSynth {
     addParam(floatParam("drift", "Drift", 0, 100, d[kDrift], "", 0));
     addParam(floatParam("reso", "Reso", 0, 100, d[kReso], "", 0));
     addParam(floatParam("envamt", "Env Amt", -100, 100, d[kEnvAmt], "", 0));
-    addParam(logParam("envdecay", "Env Decay", 10, 4000, d[kEnvDecay], "", 0));
+    addParam(floatParam("envvel", "Env Vel", 0, 100, soundOf(0)[kEnvVel], "", 0));
     addParam(logParam("attack", "Attack", 1, 4000, d[kAttack], "", 0));
     addParam(logParam("decay", "Decay", 5, 8000, d[kDecay], "", 0));
     addParam(floatParam("sustain", "Sustain", 0, 100, d[kSustain], "", 0));
@@ -136,24 +149,28 @@ class HooverSynth : public sxl::SxlSynth {
     addParam(floatParam("fine", "Fine", -100, 100, 0, "", 0));
     addModParams();
     addMotionParams();
-    if (numParams() != kNumParams + sxl::kNumModParams + sxl::kNumMotionParams) mpc::log("Hoover: parameter count mismatch");
+    addFilterParams(filterOf(0));
+    if (numParams() != kFilter + kNumFilterParams) mpc::log("Hoover: parameter count mismatch");
     for (int k = 0; k < kNumPresets; ++k) {
-      std::vector<float> v(kPresets[k].v, kPresets[k].v + kNumSound);
+      std::vector<float> v = soundOf(k);
       v.insert(v.end(), {(float)k, 0.f, 0.f});
       const std::vector<float> m = modOf(k).values();
       v.insert(v.end(), m.begin(), m.end());
       const std::vector<float> r = motionDefaults();
       v.insert(v.end(), r.begin(), r.end());
+      const std::vector<float> f = filterOf(k);
+      v.insert(v.end(), f.begin(), f.end());
       addProgram(kPresets[k].name, v);
     }
   }
 
   bool formatValue(int i, float v, std::string &out) override {
+    if (i >= kFilter) return formatFilter(i - kFilter, v, out);
     if (i >= moBase()) return formatMotion(i - moBase(), v, out);
     if (i >= kNumParams) return formatMod(i - kNumParams, v, out);
     switch (i) {
       case kCutoff: out = sxl::hzText(v); return true;
-      case kEnvDecay: case kAttack: case kDecay: case kRelease: case kGlide: out = sxl::msText(v); return true;
+      case kAttack: case kDecay: case kRelease: case kGlide: out = sxl::msText(v); return true;
       case kEnvAmt: out = sxl::signedText(v, "%"); return true;
       case kDive: out = sxl::signedText(v, " st"); return true;
       case kOctave: out = sxl::signedText(v); return true;
@@ -169,14 +186,17 @@ class HooverSynth : public sxl::SxlSynth {
   int modBase() const override { return kNumParams; }
   std::vector<std::string> engineDests() const override { return {"DETUNE", "DIVE", "PWM", "CHORUS", "SUB", "DRIVE"}; }
   void loadPreset(int p) override {
-    for (int i = 0; i < kNumSound; ++i) set(i, kPresets[p].v[i]);
+    const std::vector<float> v = soundOf(p), f = filterOf(p);
+    for (int i = 0; i < kNumSound; ++i) set(i, v[(size_t)i]);
+    for (int i = 0; i < kNumFilterParams; ++i) set(kFilter + i, f[(size_t)i]);
     set(kOctave, 0.f);
     const std::vector<float> m = modOf(p).values();
     for (int i = 0; i < sxl::kNumModParams; ++i) set(kNumParams + i, m[(size_t)i]);
   }
   void readCommon(sxl::Common &c) override {
     c.cutoff = live(kCutoff); c.reso = live(kReso) * 0.01f;
-    c.envAmt = live(kEnvAmt) * 0.01f; c.envDecayMs = live(kEnvDecay); c.filterType = getInt(kFiltType);
+    c.envAmt = live(kEnvAmt) * 0.01f; c.envVel = live(kEnvVel) * 0.01f; c.filterType = getInt(kFiltType);
+    readFilter(c, kFilter);
     c.attackMs = live(kAttack); c.decayMs = live(kDecay); c.sustain = live(kSustain) * 0.01f; c.releaseMs = live(kRelease);
     c.velocity = live(kVelocity) * 0.01f; c.volume = sxl::volumeGain(live(kVolume));
     c.glideMs = live(kGlide); c.playMode = getInt(kPlay); c.bendRange = live(kBend);
