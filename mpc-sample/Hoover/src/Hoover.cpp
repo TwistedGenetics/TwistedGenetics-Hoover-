@@ -27,7 +27,7 @@ enum Params {
   kRelease, kVelocity, kVolume,   // AMP 2
   kPlay, kBend, kFiltType,        // PLAY
   kPreset, kOctave, kFine,        // PRESET
-  kNumParams                      // then sxl_mod.h's: LFOs, drawn LFO, matrix, steps
+  kNumParams                      // then sxl_mod.h's: LFOs, drawn LFO, matrix, steps, then sxl_motion.h's
 };
 constexpr int kNumSound = kFiltType + 1;  // what a preset sets
 
@@ -93,7 +93,7 @@ class HooverSynth : public sxl::SxlSynth {
     i.name = "Hoover";
     i.vendor = "Twisted Genetics";
     i.uniqueId = MPC_FOURCC('T', 'G', 'h', 'v');
-    i.version = 200;
+    i.version = 300;
     i.isInstrument = true;
     i.numInputs = 0;
     i.numOutputs = 2;
@@ -135,17 +135,21 @@ class HooverSynth : public sxl::SxlSynth {
     addParam(intParam("octave", "Octave", -3, 3, 0));
     addParam(floatParam("fine", "Fine", -100, 100, 0, "", 0));
     addModParams();
-    if (numParams() != kNumParams + sxl::kNumModParams) mpc::log("Hoover: parameter count mismatch");
+    addMotionParams();
+    if (numParams() != kNumParams + sxl::kNumModParams + sxl::kNumMotionParams) mpc::log("Hoover: parameter count mismatch");
     for (int k = 0; k < kNumPresets; ++k) {
       std::vector<float> v(kPresets[k].v, kPresets[k].v + kNumSound);
       v.insert(v.end(), {(float)k, 0.f, 0.f});
       const std::vector<float> m = modOf(k).values();
       v.insert(v.end(), m.begin(), m.end());
+      const std::vector<float> r = motionDefaults();
+      v.insert(v.end(), r.begin(), r.end());
       addProgram(kPresets[k].name, v);
     }
   }
 
   bool formatValue(int i, float v, std::string &out) override {
+    if (i >= moBase()) return formatMotion(i - moBase(), v, out);
     if (i >= kNumParams) return formatMod(i - kNumParams, v, out);
     switch (i) {
       case kCutoff: out = sxl::hzText(v); return true;
@@ -171,25 +175,25 @@ class HooverSynth : public sxl::SxlSynth {
     for (int i = 0; i < sxl::kNumModParams; ++i) set(kNumParams + i, m[(size_t)i]);
   }
   void readCommon(sxl::Common &c) override {
-    c.cutoff = get(kCutoff); c.reso = get(kReso) * 0.01f;
-    c.envAmt = get(kEnvAmt) * 0.01f; c.envDecayMs = get(kEnvDecay); c.filterType = getInt(kFiltType);
-    c.attackMs = get(kAttack); c.decayMs = get(kDecay); c.sustain = get(kSustain) * 0.01f; c.releaseMs = get(kRelease);
-    c.velocity = get(kVelocity) * 0.01f; c.volume = sxl::volumeGain(get(kVolume));
-    c.glideMs = get(kGlide); c.playMode = getInt(kPlay); c.bendRange = get(kBend);
-    c.transpose = 12.f * getInt(kOctave) + get(kFine) * 0.01f;
+    c.cutoff = live(kCutoff); c.reso = live(kReso) * 0.01f;
+    c.envAmt = live(kEnvAmt) * 0.01f; c.envDecayMs = live(kEnvDecay); c.filterType = getInt(kFiltType);
+    c.attackMs = live(kAttack); c.decayMs = live(kDecay); c.sustain = live(kSustain) * 0.01f; c.releaseMs = live(kRelease);
+    c.velocity = live(kVelocity) * 0.01f; c.volume = sxl::volumeGain(live(kVolume));
+    c.glideMs = live(kGlide); c.playMode = getInt(kPlay); c.bendRange = live(kBend);
+    c.transpose = 12.f * getInt(kOctave) + live(kFine) * 0.01f;
   }
   void readEngineParams() override {
     hoover::Params &p = eng_.params;
     mode_ = getInt(kCharacter);
-    p.detune = get(kDetune) * 0.01f;
-    p.dive = get(kDive) * (1.f / 24.f);
-    p.diveTime = get(kDiveTime) * 0.01f;
-    p.pwm = get(kPwm) * 0.01f;
-    p.pwmRate = get(kPwmRate) * 0.01f;
-    p.chorus = get(kChorus) * 0.01f;
-    p.sub = get(kSub) * 0.01f;
-    p.drive = get(kDrive) * 0.01f;
-    p.drift = get(kDrift) * 0.01f;
+    p.detune = live(kDetune) * 0.01f;
+    p.dive = live(kDive) * (1.f / 24.f);
+    p.diveTime = live(kDiveTime) * 0.01f;
+    p.pwm = live(kPwm) * 0.01f;
+    p.pwmRate = live(kPwmRate) * 0.01f;
+    p.chorus = live(kChorus) * 0.01f;
+    p.sub = live(kSub) * 0.01f;
+    p.drive = live(kDrive) * 0.01f;
+    p.drift = live(kDrift) * 0.01f;
     p.transpose = 0.f;
   }
   void engineReset() override {
