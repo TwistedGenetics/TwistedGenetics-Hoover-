@@ -1,0 +1,194 @@
+// Hoover for the Akai MPC Sample (MPC SXL) - the microKORG 2 engine as a
+// playable synth. The oscillator is mpc-sample/engine/hoover_dsp.h; everything
+// around it (envelopes, filter, glide...) is mpc-sample/shared/sxl_synth.h.
+//
+// In REESE the sub goes round Drive and the filter: clean, mono, always solid.
+// The other characters keep the synth's own path, sub through Drive.
+//
+// Copyright (c) 2026 TwistedGenetics. BSD-3-Clause, see LICENSE.
+//
+// Parameters are in screen order, three to a page (K1 K2 K3). Ids, order and
+// the uid are permanent once projects use them: append new ones at the end.
+
+#define HOOVER_SAMPLE_RATE 44100.f
+
+#include "../../shared/sxl_synth.h"
+#include "../../engine/hoover_dsp.h"
+
+using namespace mpc;
+
+enum Params {
+  kCharacter, kDetune, kCutoff,   // MAIN
+  kDive, kDiveTime, kGlide,       // SWOOP
+  kPwm, kPwmRate, kChorus,        // MOVEMENT
+  kSub, kDrive, kDrift,           // BODY
+  kReso, kEnvAmt, kEnvDecay,      // FILTER
+  kAttack, kDecay, kSustain,      // AMP
+  kRelease, kVelocity, kVolume,   // AMP 2
+  kPlay, kBend, kFiltType,        // PLAY
+  kPreset, kOctave, kFine,        // PRESET
+  kNumParams
+};
+constexpr int kNumSound = kFiltType + 1;  // what a preset sets
+
+struct Preset { const char *name; float v[kNumSound]; };
+enum { HOOV, MENT, REESE, RAVE };
+enum { LP24, LP12, BP, HP };
+enum { MONO, LEG, POLY };
+
+static const Preset kPresets[] = {
+#include "presets.inc"
+};
+constexpr int kNumPresets = (int)(sizeof(kPresets) / sizeof(kPresets[0]));
+static_assert(kNumPresets == 16, "16 presets");
+
+class HooverSynth : public sxl::SxlSynth {
+ public:
+  static PluginInfo makeInfo() {
+    PluginInfo i;
+    i.name = "Hoover";
+    i.vendor = "Twisted Genetics";
+    i.uniqueId = MPC_FOURCC('T', 'G', 'h', 'v');
+    i.version = 100;
+    i.isInstrument = true;
+    i.numInputs = 0;
+    i.numOutputs = 2;
+    return i;
+  }
+
+  HooverSynth() : SxlSynth(makeInfo()) {
+    const float *d = kPresets[0].v;
+    // Units are part of the value text (formatValue), so the unit label stays empty.
+    // Character is parameter 0, which the host nudges on every load: it is
+    // only read inside process(), so that is silent.
+    addParam(choiceParam("character", "Character", {"HOOVER", "MENTASM", "REESE", "RAVE"}, (int)d[kCharacter]));
+    addParam(floatParam("detune", "Detune", 0, 100, d[kDetune], "", 0));
+    addParam(logParam("cutoff", "Cutoff", 40, 18000, d[kCutoff], "", 0));
+    addParam(intParam("dive", "Dive", -24, 24, (int)d[kDive], ""));
+    addParam(floatParam("divetime", "Dive Time", 0, 100, d[kDiveTime], "", 0));
+    addParam(floatParam("glide", "Glide", 0, 1000, d[kGlide], "", 0, 0.5f));
+    addParam(floatParam("pwm", "PWM", 0, 100, d[kPwm], "", 0));
+    addParam(floatParam("pwmrate", "PWM Rate", 0, 100, d[kPwmRate], "", 0));
+    addParam(floatParam("chorus", "Chorus", 0, 100, d[kChorus], "", 0));
+    addParam(floatParam("sub", "Sub", 0, 100, d[kSub], "", 0));
+    addParam(floatParam("drive", "Drive", 0, 100, d[kDrive], "", 0));
+    addParam(floatParam("drift", "Drift", 0, 100, d[kDrift], "", 0));
+    addParam(floatParam("reso", "Reso", 0, 100, d[kReso], "", 0));
+    addParam(floatParam("envamt", "Env Amt", -100, 100, d[kEnvAmt], "", 0));
+    addParam(logParam("envdecay", "Env Decay", 10, 4000, d[kEnvDecay], "", 0));
+    addParam(logParam("attack", "Attack", 1, 4000, d[kAttack], "", 0));
+    addParam(logParam("decay", "Decay", 5, 8000, d[kDecay], "", 0));
+    addParam(floatParam("sustain", "Sustain", 0, 100, d[kSustain], "", 0));
+    addParam(logParam("release", "Release", 4, 8000, d[kRelease], "", 0));
+    addParam(floatParam("velocity", "Velocity", 0, 100, d[kVelocity], "", 0));
+    addParam(floatParam("volume", "Volume", 0, 100, d[kVolume], "", 0));
+    addParam(choiceParam("play", "Play", {"MONO", "LEGATO", "POLY"}, (int)d[kPlay]));
+    addParam(intParam("bend", "Bend", 0, 24, (int)d[kBend], ""));
+    addParam(choiceParam("filttype", "Filter", {"LP 24", "LP 12", "BAND", "HIGH"}, (int)d[kFiltType]));
+    std::vector<std::string> names;
+    for (const Preset &p : kPresets) names.push_back(p.name);
+    addParam(choiceParam("preset", "Preset", names, 0));
+    addParam(intParam("octave", "Octave", -3, 3, 0));
+    addParam(floatParam("fine", "Fine", -100, 100, 0, "", 0));
+    if (numParams() != kNumParams) mpc::log("Hoover: parameter count mismatch");
+    for (int k = 0; k < kNumPresets; ++k) {
+      std::vector<float> v(kPresets[k].v, kPresets[k].v + kNumSound);
+      v.insert(v.end(), {(float)k, 0.f, 0.f});
+      addProgram(kPresets[k].name, v);
+    }
+  }
+
+  bool formatValue(int i, float v, std::string &out) override {
+    switch (i) {
+      case kCutoff: out = sxl::hzText(v); return true;
+      case kEnvDecay: case kAttack: case kDecay: case kRelease: case kGlide: out = sxl::msText(v); return true;
+      case kEnvAmt: out = sxl::signedText(v, "%"); return true;
+      case kDive: out = sxl::signedText(v, " st"); return true;
+      case kOctave: out = sxl::signedText(v); return true;
+      case kFine: out = sxl::signedText(v, " ct"); return true;
+      case kBend: out = std::to_string((int)std::lround(v)) + " st"; return true;
+      case kCharacter: case kFiltType: case kPlay: case kPreset: return false;
+      default: out = sxl::pct(v); return true;
+    }
+  }
+
+ protected:
+  int presetParam() const override { return kPreset; }
+  void loadPreset(int p) override {
+    for (int i = 0; i < kNumSound; ++i) set(i, kPresets[p].v[i]);
+    set(kOctave, 0.f);
+  }
+  void readCommon(sxl::Common &c) override {
+    c.cutoff = get(kCutoff); c.reso = get(kReso) * 0.01f;
+    c.envAmt = get(kEnvAmt) * 0.01f; c.envDecayMs = get(kEnvDecay); c.filterType = getInt(kFiltType);
+    c.attackMs = get(kAttack); c.decayMs = get(kDecay); c.sustain = get(kSustain) * 0.01f; c.releaseMs = get(kRelease);
+    c.velocity = get(kVelocity) * 0.01f; c.volume = sxl::volumeGain(get(kVolume));
+    c.glideMs = get(kGlide); c.playMode = getInt(kPlay); c.bendRange = get(kBend);
+    c.transpose = 12.f * getInt(kOctave) + get(kFine) * 0.01f;
+  }
+  void readEngineParams() override {
+    hoover::Params &p = eng_.params;
+    mode_ = getInt(kCharacter);
+    p.detune = get(kDetune) * 0.01f;
+    p.dive = get(kDive) * (1.f / 24.f);
+    p.diveTime = get(kDiveTime) * 0.01f;
+    p.pwm = get(kPwm) * 0.01f;
+    p.pwmRate = get(kPwmRate) * 0.01f;
+    p.chorus = get(kChorus) * 0.01f;
+    p.sub = get(kSub) * 0.01f;
+    p.drive = get(kDrive) * 0.01f;
+    p.drift = get(kDrift) * 0.01f;
+    p.transpose = 0.f;
+  }
+  void engineReset() override {
+    eng_.reset();
+    readEngineParams();
+    for (Block &b : blk_) { b.pos = kBlock; b.mode = mode_; b.fadeIn = false; }
+  }
+  void engineTrigger(int v, bool fresh) override {
+    eng_.trigger(v, fresh);
+    if (fresh) { blk_[v].pos = kBlock; blk_[v].mode = mode_; blk_[v].fadeIn = false; }
+  }
+  // The engine moves its drift once per block, so it always gets the synth's
+  // 64 samples, whatever we are asked for: the movement stays the same speed.
+  void engineRender(int v, float note, float *out, float *clean, int n) override {
+    Block &b = blk_[v];
+    for (int i = 0; i < n; ++i) {
+      if (b.pos >= kBlock) fill(v, note);
+      out[i] = b.out[b.pos];
+      clean[i] = b.sub[b.pos++];
+    }
+  }
+
+ private:
+  static constexpr int kBlock = 64;
+  struct Block { float out[kBlock], sub[kBlock]; int pos = kBlock, mode = 0; bool fadeIn = false; };
+
+  void fill(int v, float note) {
+    Block &b = blk_[v];
+    eng_.params.mode = b.mode;
+    if (b.mode == hoover::kModeReese) {
+      eng_.renderSplit(v, note, b.out, b.sub, kBlock);
+    } else {
+      eng_.render(v, note, b.out, kBlock);
+      std::fill(b.sub, b.sub + kBlock, 0.f);
+    }
+    // Character changed: fade this block out, switch, fade the next one in.
+    const bool swap = mode_ != b.mode;
+    if (swap || b.fadeIn)
+      for (int i = 0; i < kBlock; ++i) {
+        const float x = (i + 1) * (1.f / kBlock), g = swap ? 1.f - x : x;
+        b.out[i] *= g;
+        b.sub[i] *= g;
+      }
+    b.fadeIn = swap;
+    b.mode = mode_;
+    b.pos = 0;
+  }
+
+  hoover::Engine eng_;
+  Block blk_[kMaxPoly];
+  int mode_ = 0;
+};
+
+MPC_PLUGIN_ENTRY(HooverSynth)
