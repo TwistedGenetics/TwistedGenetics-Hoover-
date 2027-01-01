@@ -1,0 +1,15 @@
+{
+  "name": "Hoover",
+  "manufacturer": "Twisted Genetics",
+  "version": "0.6.3",
+  "format": "vst2",
+  "kind": "instrument",
+  "uid": "TGhv",
+  "category": "Synth",
+  "numInputs": 0,
+  "numOutputs": 2,
+  "file32": "VST/hoover-arm32.so",
+  "file64": "VST/hoover-arm64.so",
+  "description": "Hoovers, Mentasms, rave stabs and Reeses with a clean mono sub.",
+  "license": "BSD-3-Clause"
+}
